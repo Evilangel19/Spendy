@@ -1,0 +1,87 @@
+name: programma
+
+# A ogni modifica prepara il programma per Windows, lo prova e lo lascia nella pagina Actions.
+# Con un'etichetta come "v1.2.3" prepara anche la versione nella pagina Releases, in bozza: a pubblicarla è chi cura il progetto.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: npm ci
+      - name: Versione in un solo file
+        run: npm run html
+      - name: Programma
+        run: npm run build
+      - name: Cartella portatile
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/Spendy | Out-Null
+          Copy-Item src-tauri/target/release/spendy.exe dist/Spendy/Spendy.exe
+          Copy-Item docs/LEGGIMI.txt dist/Spendy/LEGGIMI.txt
+      # Qui il programma gira da amministratore, e in quel caso WebView2 accetta la porta di controllo solo dal registro
+      - name: Porta di controllo per la prova
+        run: reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" /v Spendy.exe /t REG_SZ /d "--remote-debugging-port=9333" /f
+      - name: Prova del programma vero
+        run: node prove/programma.mjs dist/Spendy/Spendy.exe dist/prova
+      - name: Immagini della prova
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prova
+          path: dist/prova
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Spendy-portatile
+          path: dist/Spendy
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Spendy-html
+          path: dist/Spendy.html
+          if-no-files-found: error
+
+  versione:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: pronti
+      - name: Bozza nella pagina Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETICHETTA: ${{ github.ref_name }}
+        run: |
+          versione=$(node -p "require('./package.json').version")
+          if [ "$ETICHETTA" != "v$versione" ]; then echo "L'etichetta $ETICHETTA non corrisponde alla versione $versione di package.json"; exit 1; fi
+          awk -v v="$versione" '/^## /{dentro=($2==v);next} dentro' CHANGELOG.md > note.md
+          (cd pronti/Spendy-portatile && zip -qr ../../Spendy-portatile.zip .)
+          gh release create "$ETICHETTA" Spendy-portatile.zip pronti/Spendy-html/Spendy.html --draft --verify-tag --title "Sp€ndy $versione" --notes-file note.md

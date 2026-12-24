@@ -1,0 +1,10 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+
+# dati di chi prova il programma: mai nel progetto
+dati/

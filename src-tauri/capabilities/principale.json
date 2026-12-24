@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principale",
+  "description": "La pagina può solo ascoltare la chiusura della finestra e usare i comandi scritti in src/main.rs",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen"]
+}

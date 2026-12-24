@@ -1,0 +1,17 @@
+{
+  "name": "spendy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sp€ndy: spese, budget e presenze di lavoro",
+  "type": "module",
+  "scripts": {
+    "build": "tauri build --no-bundle",
+    "html": "node strumenti/unisci.mjs",
+    "prova": "node prove/programma.mjs dist/Spendy/Spendy.exe",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "playwright-core": "^1.66.1"
+  }
+}
