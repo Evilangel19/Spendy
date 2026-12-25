@@ -1,9 +1,11 @@
 name: programma
 
 # A ogni modifica prepara il programma per Windows, lo prova e lo lascia nella pagina Actions.
-# Con un'etichetta come "v1.2.3" prepara anche la versione nella pagina Releases, in bozza: a pubblicarla è chi cura il progetto.
+# Se il numero di versione di package.json non è ancora stato pubblicato, lo mette anche nella pagina Releases, in bozza:
+# la vede solo chi cura il progetto, che la pubblica quando vuole.
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -65,7 +67,7 @@ jobs:
           if-no-files-found: error
 
   versione:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: windows
     runs-on: ubuntu-latest
     permissions:
@@ -78,10 +80,17 @@ jobs:
       - name: Bozza nella pagina Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          ETICHETTA: ${{ github.ref_name }}
         run: |
           versione=$(node -p "require('./package.json').version")
-          if [ "$ETICHETTA" != "v$versione" ]; then echo "L'etichetta $ETICHETTA non corrisponde alla versione $versione di package.json"; exit 1; fi
           awk -v v="$versione" '/^## /{dentro=($2==v);next} dentro' CHANGELOG.md > note.md
           (cd pronti/Spendy-portatile && zip -qr ../../Spendy-portatile.zip .)
-          gh release create "$ETICHETTA" Spendy-portatile.zip pronti/Spendy-html/Spendy.html --draft --verify-tag --title "Sp€ndy $versione" --notes-file note.md
+          cp pronti/Spendy-html/Spendy.html .
+          bozza=$(gh release view "v$versione" --json isDraft --jq .isDraft 2>/dev/null || echo nessuna)
+          if [ "$bozza" = false ]; then
+            echo "La versione $versione è già pubblicata. Per prepararne una nuova cambia il numero in package.json e aggiungi le novità in CHANGELOG.md"
+          elif [ "$bozza" = true ]; then
+            gh release upload "v$versione" Spendy-portatile.zip Spendy.html --clobber
+            gh release edit "v$versione" --target "$GITHUB_SHA"
+          else
+            gh release create "v$versione" Spendy-portatile.zip Spendy.html --draft --target "$GITHUB_SHA" --title "Sp€ndy $versione" --notes-file note.md
+          fi
