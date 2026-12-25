@@ -12,7 +12,9 @@ use std::{
     sync::Mutex,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{ipc::InvokeBody, AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, WindowEvent};
+use tauri::{
+    ipc::InvokeBody, AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -269,8 +271,8 @@ fn misure_ora(f: &WebviewWindow) -> Option<Misure> {
 }
 
 /// Rimette la finestra dov'era, se quel posto esiste ancora (uno schermo può essere stato scollegato).
-/// La prima volta la mette al centro, senza uscire da uno schermo piccolo.
-fn sistema_finestra(f: &WebviewWindow, cartella: &Path) {
+/// La prima volta la mette al centro, senza uscire da uno schermo piccolo. Restituisce posizione e misure date.
+fn sistema_finestra(f: &WebviewWindow, cartella: &Path) -> Option<Misure> {
     let prima = fs::read_to_string(cartella.join(FINESTRA)).ok().and_then(|t| serde_json::from_str::<Misure>(&t).ok());
     let schermi = f.available_monitors().unwrap_or_default();
     let dentro = |m: &Misure| {
@@ -286,19 +288,17 @@ fn sistema_finestra(f: &WebviewWindow, cartella: &Path) {
         if m.piena {
             let _ = f.maximize();
         }
-        return;
+        return Some(m);
     }
-    if let (Ok(Some(s)), Ok(d)) = (f.primary_monitor(), f.inner_size()) {
-        let libero = s.work_area(); // lo schermo senza la barra delle applicazioni
-        let titolo = (32.0 * s.scale_factor()) as u32;
-        let (larga, alta) = (d.width.min(libero.size.width * 94 / 100), d.height.min((libero.size.height * 94 / 100).saturating_sub(titolo)));
-        let _ = f.set_size(PhysicalSize::new(larga, alta));
-        let mezzo = |inizio: i32, spazio: u32, lato: u32| inizio + (spazio as i32 - lato as i32) / 2;
-        let _ = f.set_position(PhysicalPosition::new(
-            mezzo(libero.position.x, libero.size.width, larga),
-            mezzo(libero.position.y, libero.size.height, alta + titolo),
-        ));
-    }
+    let (Ok(Some(s)), Ok(d)) = (f.primary_monitor(), f.inner_size()) else { return None };
+    let libero = s.work_area(); // lo schermo senza la barra delle applicazioni
+    let titolo = (32.0 * s.scale_factor()) as u32;
+    let mezzo = |inizio: i32, spazio: u32, lato: u32| inizio + (spazio as i32 - lato as i32) / 2;
+    let (larga, alta) = (d.width.min(libero.size.width * 94 / 100), d.height.min((libero.size.height * 94 / 100).saturating_sub(titolo)));
+    let (x, y) = (mezzo(libero.position.x, libero.size.width, larga), mezzo(libero.position.y, libero.size.height, alta + titolo));
+    let _ = f.set_size(PhysicalSize::new(larga, alta));
+    let _ = f.set_position(PhysicalPosition::new(x, y));
+    Some(Misure { x, y, larga, alta, piena: false })
 }
 
 /// La pagina è disegnata: si può mostrare la finestra.
@@ -354,9 +354,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![leggi, salva, scegli, scrivi, apri, pronta, tono, fine])
         .setup(|app| {
             let cartella = trova_cartella(app.path().app_local_data_dir()?.join("dati"));
-            let f = app.get_webview_window("main").ok_or("manca la finestra")?;
-            sistema_finestra(&f, &cartella);
-            app.manage(Stato { cartella, scrittura: Mutex::new(()), ultimo: Mutex::new(None), misure: Mutex::new(None) });
+            app.manage(Stato { cartella: cartella.clone(), scrittura: Mutex::new(()), ultimo: Mutex::new(None), misure: Mutex::new(None) });
+            // La finestra si crea adesso, non prima: quando la pagina chiede i dati deve trovare tutto pronto
+            let f = WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.build()?;
+            *app.state::<Stato>().misure.lock().unwrap() = sistema_finestra(&f, &cartella);
             // Se la pagina non risponde, la finestra compare lo stesso
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(5));

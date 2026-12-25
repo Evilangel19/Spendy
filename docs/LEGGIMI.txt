@@ -7,7 +7,7 @@ La prima volta Windows può mostrare un avviso, perché il programma non ha una 
 digitale: premi "Ulteriori informazioni" e poi "Esegui comunque".
 
 I TUOI DATI
-Stanno nella cartella "dati", che compare qui accanto dopo la prima spesa.
+Stanno nella cartella "dati", che compare qui accanto quando apri il programma.
 Dentro c'è anche la cartella "copie": una copia per ogni giorno di uso, le ultime 30.
 Se cancelli o sposti questa cartella, i dati vanno con lei.
 

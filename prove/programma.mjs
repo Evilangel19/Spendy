@@ -95,6 +95,15 @@ powershell(`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Se
 prova('PDF creato', await finche(() => existsSync(pdf) && readFileSync(pdf).subarray(0, 5).toString() === '%PDF-'));
 prova('messaggio', await finche(async () => (await s.g.innerText('#toast')).includes('Creato: prova.pdf'), 3000), await s.g.innerText('#toast'));
 
+await s.g.click('#toast >> text=Apri');
+await aspetta(1500);
+prova('il PDF si apre', !(await s.g.innerText('#toast')).includes('Nessun programma'), await s.g.innerText('#toast'));
+await s.g.click('#fogli >> text=Impostazioni');
+await s.g.click('.sez >> text=Copie e file');
+await s.g.click('text=Apri la cartella dei dati');
+const cartelle = () => powershell('(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.LocationURL }');
+prova('la cartella dei dati si apre', await finche(() => /\/Spendy\/dati\s*$/im.test(cartelle()), 8000), cartelle());
+
 console.log('Una sola finestra per volta');
 const altro = spawn(EXE, [], { stdio: 'ignore' });
 const uscito = await Promise.race([new Promise((ok) => altro.on('exit', () => ok(true))), aspetta(10000, false)]);
