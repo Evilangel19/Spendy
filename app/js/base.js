@@ -41,6 +41,15 @@ const cents=s=>{const n=parse(s);return n===null?null:Math.round(n*100)};
 const HEX=/^#[0-9a-f]{6}$/i;
 const lum=h=>{const c=[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 const suCol=h=>lum(h)>.23?'#2f2b20':'#ffffff';
+// Colori del calendario: classe della casella, nome e tinta di partenza. L sono i giorni feriali, do quelli di riposo, H le festività
+const TINTE={L:['Giorni feriali','#ffffff'],do:['Giorni di riposo','#d3b9ae'],H:['Festività','#b5887a'],F:['Ferie','#f2dcdb'],P:['Permesso','#fcd5b4'],M:['Malattia','#ddd9c4'],X:['Straordinario','#d8e4bc']};
+const tinta=k=>S.cal.col[k]||TINTE[k][1];
+// Per la pagina: i colori non cambiati restano quelli di stile.css, gli altri si adattano da soli al tono scuro
+function applicaColori(){
+  const d=document.documentElement,chiaro=d.dataset.tema!=='scuro';
+  for(const k in TINTE){const c=S.cal.col[k];
+    if(c){d.style.setProperty('--'+k,`color-mix(in srgb,${c} var(--mix),var(--bg))`);d.style.setProperty('--t'+k,chiaro?suCol(c):'var(--ink)')}
+    else{d.style.removeProperty('--'+k);d.style.removeProperty('--t'+k)}}}
 const stileCat=c=>`style="--c:${c.color};--ci:${suCol(c.color)}"`;
 
 /* ==================== Dati ==================== */
@@ -60,7 +69,9 @@ const DEF={app:'spendy',ver:3,pred:'budget', // pred: conto proposto per le nuov
   accounts:[{id:'budget',name:'Budget spese',open:0},{id:'conto',name:'Conto corrente',open:0}],
   cats:LISTA.map(([n,color,v])=>({id:sid(n),name:n,budget:0,color,subs:v.split('|').map(x=>({id:sid(n,x),name:x}))})),
   quick:[],rec:[],tx:[],days:{},pay:{},storico:null,
-  work:{std:8,from:'',f:0,p:0,r:0,mf:0,mp:0,mr:0}};
+  work:{std:8,from:'',f:0,p:0,r:0,mf:0,mp:0,mr:0},
+  // riposo: giorni della settimana (0 domenica, 6 sabato). fest: le festività sono di riposo. extra: le ore nel riposo sono straordinari. col: solo i colori cambiati
+  cal:{riposo:[0,6],fest:true,extra:true,col:{}}};
 /* Un pulsante rapido registra una o più operazioni (ops): spesa S, entrata E o trasferimento T.
    Se l'importo è null lo chiede. Così una ricarica può spostare i soldi e pagare insieme la commissione */
 const op=(k,amt,acc,x)=>({k,amt,acc,...(k==='S'?{v:x}:k==='T'?{to:x}:{})});
@@ -74,6 +85,8 @@ function norm(o){
   const s=Object.assign(structuredClone(DEF),o);
   s.app=DEF.app;s.ver=3;
   s.work=Object.assign({},DEF.work,o.work);
+  const c=o.cal||{},rip=Array.isArray(c.riposo)?[0,1,2,3,4,5,6].filter(g=>c.riposo.includes(g)):DEF.cal.riposo;
+  s.cal={riposo:rip.length<7?[...rip]:[...DEF.cal.riposo],fest:c.fest!==false,extra:c.extra!==false,col:Object.fromEntries(Object.keys(TINTE).filter(k=>HEX.test(c.col?.[k])).map(k=>[k,c.col[k].toLowerCase()]))};
   s.accounts=s.accounts.map(a=>({...a,sav:a.sav??a.id!=='budget'}));
   s.cats=s.cats.map((c,i)=>({...c,color:HEX.test(c.color)?c.color:PAL[i%PAL.length]}));
   if(s.storico&&!s.storico.from)s.storico={...s.storico,from:dataDa(s.storico.label)};
@@ -103,7 +116,7 @@ try{const u=JSON.parse(deposito.leggi('aspetto')||'{}');
 function saveUI(){deposito.scrivi('aspetto',JSON.stringify(U))}
 const mq=matchMedia('(prefers-color-scheme:dark)');
 const poco=matchMedia('(prefers-reduced-motion:reduce)'),anima=()=>U.anim==='si'||U.anim!=='no'&&!poco.matches;
-function applicaTema(){const d=document.documentElement;d.dataset.tema=U.tema==='auto'?(mq.matches?'scuro':'chiaro'):U.tema;d.toggleAttribute('data-fermo',!anima());if(PROG)chiama('tono',{quale:U.tema})}
+function applicaTema(){const d=document.documentElement;d.dataset.tema=U.tema==='auto'?(mq.matches?'scuro':'chiaro'):U.tema;d.toggleAttribute('data-fermo',!anima());applicaColori();if(PROG)chiama('tono',{quale:U.tema})}
 applicaTema();mq.addEventListener('change',applicaTema);
 
 /* Stato della pagina */
@@ -174,9 +187,9 @@ function hol(y){
   const r={[y+'-01-01']:'Capodanno',[y+'-01-06']:'Epifania',[y+'-04-25']:'Liberazione',[y+'-05-01']:'Festa del lavoro',[y+'-06-02']:'Festa della Repubblica',[y+'-08-15']:'Ferragosto',[y+'-11-01']:'Ognissanti',[y+'-12-08']:'Immacolata',[y+'-12-25']:'Natale',[y+'-12-26']:'Santo Stefano',[iso(p)]:'Pasqua',[iso(q)]:'Pasquetta'};
   if(y>=2026)r[y+'-10-04']='San Francesco';
   return HC[y]=r}
-const off=k=>{const w=dt(k).getDay();return w===0||w===6||!!hol(+k.slice(0,4))[k]};
-function hrs(k){const o=S.days[k],z={w:0,F:0,P:0,M:0,X:0},st=S.work.std;if(!o||!o.t)return z;if(o.t==='L'){z.w=o.h;const e=off(k)?0:st;if(o.h>e)z.X=o.h-e;else if(o.h<e&&o.r!=='N')z[o.r==='F'?'F':'P']=e-o.h}else z[o.t]=st;return z}
+const festa=k=>S.cal.fest&&!!hol(+k.slice(0,4))[k],off=k=>S.cal.riposo.includes(dt(k).getDay())||festa(k); // giorni in cui di solito non si lavora: si scelgono da Impostazioni
+function hrs(k){const o=S.days[k],z={w:0,F:0,P:0,M:0,X:0},st=S.work.std;if(!o||!o.t)return z;if(o.t==='L'){z.w=o.h;const r=off(k),e=r&&S.cal.extra?0:st;if(o.h>e)z.X=o.h-e;else if(!r&&o.h<e&&o.r!=='N')z[o.r==='F'?'F':'P']=e-o.h}else z[o.t]=st;return z}
 function sumDays(f){const t={w:0,F:0,P:0,M:0,X:0,dF:0,dM:0};for(const k in S.days)if(f(k)){const h=hrs(k);for(const q in h)t[q]+=h[q];if(S.days[k].t==='F')t.dF++;if(S.days[k].t==='M')t.dM++}return t}
 // Contenuto e colore di un giorno: lo usano la pagina, Excel e PDF
-function cella(k){const o=S.days[k],w=dt(k).getDay(),z=hrs(k);let c=hol(+k.slice(0,4))[k]?'H':w===0?'do':w===6?'we':'',v='';if(o?.t==='L'){v=o.h;if(z.X)c='X';else if(z.P)c='P';else if(z.F)c='F'}else if(o?.t){v=o.t;c=o.t}return{v,c,n:o?.n||''}}
+function cella(k){const o=S.days[k],z=hrs(k);let c=festa(k)?'H':off(k)?'do':'',v='';if(o?.t==='L'){v=o.h;if(z.X)c='X';else if(z.P)c='P';else if(z.F)c='F'}else if(o?.t){v=o.t;c=o.t}return{v,c,n:o?.n||''}}
 const anni=()=>[...new Set([...Object.keys(S.days),...Object.keys(S.pay)].map(k=>+k.slice(0,4)))].sort();

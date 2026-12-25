@@ -131,7 +131,7 @@ function xlsRendiconto(C,P){
   for(let r=7;r<=fine;r++)bordo(r,5,{bl:L})}
 
 function xlsPresenze(C,y){
-  const F=C.foglio('Presenze '+y,{tab:'95A39D',land:1,una:0}),{L,T,Z,O}=XC,H=hol(y),N=['Ore','In busta','Diff.','Ferie (gg)','Permessi (h)','Malattia (gg)','Straord. (h)','TFR','Netto','Lordo'],bd={bl:L,br:L,bt:L,bb:L,h:'center',v:'center'},E={...bd,h:undefined,nf:EUR},col={F:'F2DCDB',P:'FCD5B4',M:'DDD9C4',X:'D8E4BC',H:'B5887A',do:'D3B9AE',we:'EEEBE2'};
+  const F=C.foglio('Presenze '+y,{tab:'95A39D',land:1,una:0}),{L,T,Z,O}=XC,H=hol(y),N=['Ore','In busta','Diff.','Ferie (gg)','Permessi (h)','Malattia (gg)','Straord. (h)','TFR','Netto','Lordo'],bd={bl:L,br:L,bt:L,bb:L,h:'center',v:'center'},E={...bd,h:undefined,nf:EUR},col=k=>k==='L'&&!S.cal.col.L?{}:{bg:tinta(k).slice(1).toUpperCase(),...(S.cal.col[k]&&suCol(tinta(k))==='#ffffff'?{c:'FFFFFF'}:{})};
   F.largh=[2,13,...Array(31).fill(4.4),8.5,9,8,10,12,13,12,13,14,14];F.alt={1:46.5,2:9,3:19};
   xTitolo(F,'Presenze '+y,2,43);
   for(let d=1;d<=31;d++)F.set(3,d+2,d,{...bd,bg:d<11?'C5D9F1':d<21?'B5EBC7':'FFC9C9'});
@@ -139,14 +139,14 @@ function xlsPresenze(C,y){
   const r13=S.pay[y+'-13']?16:0,rt=r13?17:16;
   for(let m=0;m<12;m++){const r=4+m,mk=y+'-'+pad(m+1),n=giorni(mk),s=sumDays(k=>k.startsWith(mk)),p=S.pay[mk]||{},f=k=>`COUNTIF(C${r}:AG${r},"${k}")`;F.alt[r]=19;
     F.set(r,2,MESI[m],{...bd,bg:'FFC5C5'});
-    for(let d=1;d<=31;d++){const x=d>n?{v:'',c:'no'}:cella(mk+'-'+pad(d));F.set(r,d+2,x.v,{...bd,...(x.c==='no'?{bg:'FBFAF6',pt:'A9A392'}:x.c?{bg:col[x.c]}:{})})}
+    for(let d=1;d<=31;d++){const x=d>n?{v:'',c:'no'}:cella(mk+'-'+pad(d));F.set(r,d+2,x.v,{...bd,...(x.c==='no'?{bg:'FBFAF6',pt:'A9A392'}:col(x.c||'L'))})}
     [{f:`SUM(C${r}:AG${r})`,v:s.w},p.ore??null,{f:`IF(AI${r}="","",AH${r}-AI${r})`,v:p.ore!=null?Math.round((s.w-p.ore)*100)/100:''},{f:f('F'),v:s.dF},s.P||null,{f:f('M'),v:s.dM},s.X||null].forEach((v,i)=>F.set(r,34+i,v,{...bd,...(i?{}:{b:1}),...(i===3||i===5?{nf:'General;-General;;@'}:{})}));
     ['tfr','netto','lordo'].forEach((k,i)=>F.set(r,41+i,p[k]!=null?p[k]/100:null,E))}
   if(r13){const p=S.pay[y+'-13'];F.alt[16]=19;F.set(16,2,'Tredicesima',{...bd,bg:'FFC5C5'});for(let c=3;c<=40;c++)F.set(16,c,null,{bt:L,...(c===40?{br:L}:{})});['tfr','netto','lordo'].forEach((k,i)=>F.set(16,41+i,p[k]!=null?p[k]/100:null,E))}
   const a=sumDays(k=>k.startsWith(y+'-')),pm=Object.keys(S.pay).filter(k=>k.startsWith(y+'-')),sp=k=>pm.reduce((t,m)=>t+(S.pay[m][k]||0),0),df=pm.reduce((t,m)=>S.pay[m].ore!=null?t+sumDays(k=>k.startsWith(m)).w-S.pay[m].ore:t,0),tot=[a.w,sp('ore'),Math.round(df*100)/100,a.dF,a.P,a.dM,a.X,sp('tfr')/100,sp('netto')/100,sp('lordo')/100],vt={b:1,c:'66733C',v:'center',bt:O,dop:1};
   F.alt[rt]=21;F.set(rt,2,'Totale',vt);for(let c=3;c<=33;c++)F.set(rt,c,null,vt);
   tot.forEach((v,i)=>F.set(rt,34+i,{f:`SUM(${CN(34+i)}4:${CN(34+i)}${rt-1})`,v},{...vt,...(i>6?{nf:EUR}:{h:'center'})}));
-  let r=rt+2,c=3;F.alt[r]=19;for(const[k,t]of[['F','ferie'],['P','permesso'],['M','malattia'],['X','straordinario'],['do','domenica'],['H','festivo']]){F.set(r,c,'FPM'.includes(k)?k:null,{...bd,bg:col[k]});F.set(r,c+1,t,{v:'center',in:1,h:'left'});c+=5}
+  let r=rt+2,c=3;F.alt[r]=19;for(const[k,t]of[['F','ferie'],['P','permesso'],['M','malattia'],['X','straordinario'],...(S.cal.riposo.length?[['do','riposo']]:[]),...(S.cal.fest?[['H','festivo']]:[])]){F.set(r,c,'FPM'.includes(k)?k:null,{...bd,...col(k)});F.set(r,c+1,t,{v:'center',in:1,h:'left'});c+=5}
   const note=Object.keys(S.days).filter(k=>k.startsWith(y+'-')&&S.days[k].n).sort().map(k=>[itd(k),S.days[k].n]).concat(pm.sort().filter(m=>S.pay[m].n).map(m=>[m.endsWith('-13')?'Tredicesima':'Busta '+MESI[m.slice(5)-1].toLowerCase().slice(0,3),S.pay[m].n]));
   if(note.length){r+=2;F.alt[r]=24;F.set(r,2,'Note',{f:'Cambria',sz:16,b:1,c:O,v:'center'});note.forEach(([d,t],i)=>{F.set(r+1+i,2,d,{h:'left'});F.set(r+1+i,3,t.replace(/\s+/g,' '),{})})}
   F.blocca=[3,2]}

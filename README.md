@@ -10,7 +10,7 @@ Spese, budget e presenze di lavoro in un solo programma per Windows. Funziona se
 
 - **Budget mensile**: saldo dei conti, entrate, spese per categoria, grafico e confronto con il periodo precedente.
 - **Spese mensili**: tutte le voci in una tabella dove si scrive direttamente, come in un foglio di calcolo. I pulsanti rapidi registrano una spesa con un clic, e uno solo può fare più operazioni insieme, per esempio una ricarica con la sua commissione.
-- **Presenze**: il calendario dell'anno con ore lavorate, ferie, permessi, malattia e straordinari, da confrontare con la busta paga.
+- **Presenze**: il calendario dell'anno con ore lavorate, ferie, permessi, malattia e straordinari, da confrontare con la busta paga. Giorni di riposo e colori si scelgono dalle impostazioni.
 - **Excel e PDF**: esporta un mese, un anno o tutto.
 
 ![La pagina Spese mensili](docs/spese.png)

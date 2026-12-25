@@ -150,7 +150,7 @@ function setDays(v){
 function mGiorno(){
   const R=range();if(!R.length)return;
   const o=S.days[R[0]]||{},t=o.t||(o.n?'':'L');
-  modal(R.length>1?R.length+' giorni selezionati':dt(R[0]).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase()),`<label>Tipo<select name="t">${opz([['L','Lavoro'],['F','Ferie'],['P','Permesso, giornata intera'],['M','Malattia'],['','Vuoto']],t)}</select></label>`+inp('Ore lavorate','h',num(o.h??S.work.std))+inp('Fino al giorno','al',R[R.length-1],'w',`type="date" min="${R[0]}" required`)+`<label class="w">Se mancano ore, contale come<select name="r">${opz([['','Permesso'],['F','Ferie'],['N','Non contarle']],o.r||'')}</select></label><label class="w">Nota<textarea name="n" rows="3" maxlength="1000">${esc(o.n)}</textarea></label><p class="w mut">Se scegli più giorni, fine settimana e festivi restano come sono.</p>`,f=>{
+  modal(R.length>1?R.length+' giorni selezionati':dt(R[0]).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase()),`<label>Tipo<select name="t">${opz([['L','Lavoro'],['F','Ferie'],['P','Permesso, giornata intera'],['M','Malattia'],['','Vuoto']],t)}</select></label>`+inp('Ore lavorate','h',num(o.h??S.work.std))+inp('Fino al giorno','al',R[R.length-1],'w',`type="date" min="${R[0]}" required`)+`<label class="w">Se mancano ore, contale come<select name="r">${opz([['','Permesso'],['F','Ferie'],['N','Non contarle']],o.r||'')}</select></label><label class="w">Nota<textarea name="n" rows="3" maxlength="1000">${esc(o.n)}</textarea></label><p class="w mut">Se scegli più giorni, i giorni di riposo restano come sono.</p>`,f=>{
     const e=f.elements,h=parse(e.h.value),n=e.n.value.trim(),al=e.al.value;
     if(!al||al<R[0]||dt(al)-dt(R[0])>366*864e5){toast('Controlla “Fino al giorno”');return true}
     if(e.t.value==='L'&&(h===null||h<0||h>24)){toast('Le ore vanno da 0 a 24');return true}
@@ -243,6 +243,10 @@ addEventListener('resize',chiudiTav);
 const contoEntrate=t=>S.tx.reduce((a,x)=>x.k==='E'&&(!t||x.desc===t)&&(x.at||0)>=(a?.at||0)?x:a,null)?.acc||S.accounts.find(a=>a.id==='conto')?.id||pred();
 const A={undo,
   page:d=>{if(d.p===page)return;sbloccati.clear();const i=k=>FOGLI.findIndex(f=>f[0]===k);verso=i(d.p)<i(page)?-1:1;page=d.p;render();scrollTo(0,0)},
+  riposo:d=>{const g=+d.k,R=S.cal.riposo,n=R.includes(g)?R.filter(x=>x!==g):[...R,g].sort();if(n.length>6)return toast('Lascia almeno un giorno di lavoro');change(()=>S.cal.riposo=n,'','giorni di riposo')},
+  fest:d=>{if((d.k==='si')!==S.cal.fest)change(()=>S.cal.fest=d.k==='si','','festività')},
+  extra:d=>{if((d.k==='si')!==S.cal.extra)change(()=>S.cal.extra=d.k==='si','','ore nei giorni di riposo')},
+  tinte0:()=>change(()=>S.cal.col={},'Colori predefiniti'),
   tema:(d,b)=>{if(d.k===U.tema)return;cambiaTema(b,()=>{U.tema=d.k;saveUI();applicaTema();render()})},
   anim:d=>{U.anim=d.k;saveUI();applicaTema();render()},
   per:d=>{sbloccati.clear();U.per=d.k;lim=200;saveUI();render()},
@@ -357,6 +361,7 @@ document.addEventListener('dblclick',e=>{if(e.target.closest('td[data-d]')&&!$('
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='qd'){qdate=!t.value||t.value===today()?'':t.value;if(qdate&&U.per!=='t')ym=qdate.slice(0,7);delete bozza.d;render()}
+  if(t.dataset.tinta){const k=t.dataset.tinta,c=t.value.toLowerCase();if(c!==tinta(k))change(()=>{if(c===TINTE[k][1])delete S.cal.col[k];else S.cal.col[k]=c},'','colore '+TINTE[k][0].toLowerCase())}
   if(t.id==='pred')change(()=>S.pred=t.value,'Le nuove spese useranno '+acc(t.value));
   if(t.id==='fcat'){fcat=t.value;lim=200;if(fcat==='E'||fcat==='T'){U.vista='mov';saveUI()}render()}
   if(t.name==='k'&&t.closest('.op'))mPulsante(mPulsante.b,leggiPulsante(t.form),tutti('.op').indexOf(t.closest('.op')));

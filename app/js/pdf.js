@@ -81,16 +81,16 @@ function pdfRendiconto(P){
   D.pie(P.tit+', esportato il '+itd(today()));return D}
 
 function pdfPresenze(y){
-  const D=Pdf(true),X0=40,X1=D.W-40,H=hol(y),col={F:'#f2dcdb',P:'#fcd5b4',M:'#ddd9c4',X:'#d8e4bc',H:'#b5887a',do:'#d3b9ae',we:'#eeebe2'},EX=['Ore','Busta','Diff.','Ferie','Perm.','Mal.'],we=34,w0=62,wd=(X1-X0-w0-we*6)/31,h=20.5,ty=54;
+  const D=Pdf(true),X0=40,X1=D.W-40,H=hol(y),col=k=>k==='L'&&!S.cal.col.L?null:tinta(k),su=k=>S.cal.col[k]?{c:suCol(tinta(k))}:{},EX=['Ore','Busta','Diff.','Ferie','Perm.','Mal.'],we=34,w0=62,wd=(X1-X0-w0-we*6)/31,h=20.5,ty=54;
   D.nuova();D.t(X0+8,ty,'Presenze '+y,{f:'s',z:26,c:PC.T});D.l(X0,ty+15,X1,ty+15);let yy=ty+30;
   const cel_=(x,Y,w,t,bg,o={})=>{D.r(x,Y,w,h,bg||null,PC.L);if(t!==''&&t!=null)D.t(x+w/2,Y+h/2+3,typeof t==='number'?num(t):t,{z:8.5,a:'c',...o})},xd=d=>X0+w0+wd*(d-1),xx=i=>X0+w0+wd*31+we*i;
   for(let d=1;d<=31;d++)cel_(xd(d),yy,wd,d,d<11?'#c5d9f1':d<21?'#b5ebc7':'#ffc9c9');EX.forEach((t,i)=>cel_(xx(i),yy,we,t,null,{f:'s',z:9.5}));yy+=h;
   for(let m=0;m<12;m++){const mk=y+'-'+pad(m+1),n=giorni(mk),s=sumDays(k=>k.startsWith(mk)),p=S.pay[mk],df=p?.ore!=null?Math.round((s.w-p.ore)*100)/100:null;
-    cel_(X0,yy,w0,MESI[m],'#ffc5c5');for(let d=1;d<=n;d++){const x=cella(mk+'-'+pad(d));cel_(xd(d),yy,wd,x.v,col[x.c]);if(x.n)D.r(xd(d)+wd-3,yy+.4,2.6,2.6,PC.R)}if(n<31)D.barre(xd(n+1),yy,wd*(31-n),h,'#fbfaf6','#cfcabb',PC.L);
+    cel_(X0,yy,w0,MESI[m],'#ffc5c5');for(let d=1;d<=n;d++){const x=cella(mk+'-'+pad(d));cel_(xd(d),yy,wd,x.v,col(x.c||'L'),su(x.c||'L'));if(x.n)D.r(xd(d)+wd-3,yy+.4,2.6,2.6,PC.R)}if(n<31)D.barre(xd(n+1),yy,wd*(31-n),h,'#fbfaf6','#cfcabb',PC.L);
     [s.w,p?.ore??'',df===null?'':(df>0?'+':'')+num(df),s.dF||'',s.P||'',s.dM||''].forEach((v,i)=>cel_(xx(i),yy,we,v,null,i===0?{f:'b'}:i===2&&df?{c:PC.R}:{}));yy+=h}
   const a=sumDays(k=>k.startsWith(y+'-')),P=Object.keys(S.pay).filter(k=>k.startsWith(y+'-')).sort(),sp=k=>P.reduce((t,m)=>t+(S.pay[m][k]||0),0);
   D.l(X0,yy+1.5,X1,yy+1.5,PC.V,.8);D.t(X0+8,yy+14,'Totale '+y,{f:'b',z:9.5,c:PC.o});[a.w,sp('ore')||'','',a.dF||'',a.P||'',a.dM||''].forEach((v,i)=>v!==''&&D.t(xx(i)+we/2,yy+14,num(v),{f:'b',z:9,c:PC.o,a:'c'}));yy+=34;
-  let x=X0+8;for(const[k,t]of[['F','ferie'],['P','permesso'],['M','malattia'],['X','straordinario'],['do','domenica'],['H','festivo']]){D.r(x,yy-10,16,13,col[k],PC.L);if('FPM'.includes(k))D.t(x+8,yy,k,{z:8.5,a:'c'});D.t(x+21,yy,t,{z:9});x+=34+D.lar(t,'n',9)}
+  let x=X0+8;for(const[k,t]of[['F','ferie'],['P','permesso'],['M','malattia'],['X','straordinario'],...(S.cal.riposo.length?[['do','riposo']]:[]),...(S.cal.fest?[['H','festivo']]:[])]){D.r(x,yy-10,16,13,col(k),PC.L);if('FPM'.includes(k))D.t(x+8,yy,k,{z:8.5,a:'c',...su(k)});D.t(x+21,yy,t,{z:9});x+=34+D.lar(t,'n',9)}
   D.t(X1,yy,'Ferie e malattia in giorni, permessi in ore.'+(a.X?' Straordinari: '+num(a.X)+' ore.':''),{z:8.5,c:PC.M,a:'r'});
   const FY=D.H-44,note=Object.keys(S.days).filter(k=>k.startsWith(y+'-')&&S.days[k].n).sort().map(k=>[itd(k),S.days[k].n]).concat(P.filter(m=>S.pay[m].n).map(m=>[m.endsWith('-13')?'Tredicesima':'Busta '+MESI[m.slice(5)-1].toLowerCase(),S.pay[m].n]));
   // Seconda pagina: buste paga e note
